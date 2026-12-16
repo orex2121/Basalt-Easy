@@ -1,4 +1,4 @@
-import hashlib, json, os, re, shutil, socket, subprocess, sys, threading, time, urllib.parse, urllib.request, uuid, zipfile
+import hashlib, json, os, re, shutil, socket, subprocess, sys, threading, time, tomllib, urllib.parse, urllib.request, uuid, zipfile
 from pathlib import Path
 import basalt_profiles
 
@@ -108,13 +108,21 @@ def version_key(value):
             parts.append((0,int(item)) if item.isdigit() else (1,item))
     return (int(major),int(minor),int(patch),0 if prerelease else 1,tuple(parts))
 
-def prepare_env(requirements):
+def prepare_env(package):
     if not PORTABLE_PY.exists() or PY != PORTABLE_PY: raise RuntimeError('Отсутствует переносимый Python. Запустите Install.bat.')
     env=runtime_env()
     cache=ROOT/'.setup-cache'; cache.mkdir(exist_ok=True)
     temp=cache/'tmp'; temp.mkdir(exist_ok=True)
     env.update({'PIP_CACHE_DIR':str(cache/'pip'),'TEMP':str(temp),'TMP':str(temp)})
-    command([PY,'-m','pip','install','-r',requirements,'huggingface_hub','hf_xet','nvidia-cuda-runtime>=13,<14','nvidia-cublas>=13,<14'],env=env)
+    requirements=package/'requirements.txt'
+    project=package/'pyproject.toml'
+    if requirements.is_file(): deps=['-r',requirements]
+    elif project.is_file():
+        with project.open('rb') as f: deps=tomllib.load(f).get('project',{}).get('dependencies')
+        if not isinstance(deps,list) or not deps or not all(isinstance(x,str) and x.strip() for x in deps):
+            raise RuntimeError('В pyproject.toml отсутствует корректный список зависимостей Basalt.')
+    else: raise RuntimeError('В выпуске нет requirements.txt или pyproject.toml; формат выпуска изменился.')
+    command([PY,'-m','pip','install',*deps,'huggingface_hub','hf_xet','nvidia-cuda-runtime>=13,<14','nvidia-cublas>=13,<14'],env=env)
     command([PY,'-m','pip','check'],env=env)
     command([PY,'-c','import tkinter, numpy, huggingface_hub, hf_xet'],env=env)
 
@@ -201,17 +209,16 @@ def install(update=False):
         print('Скачивание официального выпуска:',asset['name'],flush=True)
         get_file(asset['browser_download_url'],archive,asset)
         extract_zip(archive,work/'unpack')
-        choices=list((work/'unpack').rglob('requirements.txt'))
-        if len(choices)!=1: raise RuntimeError('Не найдена структура выпуска Basalt.')
-        package=choices[0].parent
-        if not (package/'bin'/'basalt.exe').exists(): raise RuntimeError('В архиве отсутствует basalt.exe.')
-        prepare_env(package/'requirements.txt')
+        choices=[p.parent.parent for p in (work/'unpack').rglob('basalt.exe') if p.parent.name.lower()=='bin']
+        if len(choices)!=1: raise RuntimeError('Не найден единственный bin/basalt.exe в архиве выпуска. Формат выпуска изменился.')
+        package=choices[0]
+        prepare_env(package)
         prepare_ffmpeg(work)
         prepare_vc_runtime(work)
         backup=work/'backup'; backup.mkdir()
         changed=[]
         try:
-            for name in ('bin','serve','tools','data','docs','requirements.txt','README.md','LICENSE','THIRD_PARTY_LICENSES'):
+            for name in ('bin','serve','tools','data','docs','requirements.txt','pyproject.toml','uv.lock','release.json','README.md','LICENSE','THIRD_PARTY_LICENSES'):
                 new=package/name; target=ROOT/name
                 if not new.exists(): continue
                 if name=='README.md' and target.exists(): continue
