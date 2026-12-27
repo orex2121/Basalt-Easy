@@ -7,6 +7,6 @@ set "PYTHONHOME="
 set "PYTHONPATH="
 set "BASALT_PY=%~dp0.runtime\python\python.exe"
 if not exist "%BASALT_PY%" set "BASALT_PY=%~dp0.venv\Scripts\python.exe"
-if not exist "%BASALT_PY%" (echo Run Install.bat first. & pause & exit /b 1)
+if not exist "%BASALT_PY%" (echo Run _Install.bat first. & pause & exit /b 1)
 "%BASALT_PY%" "%~dp0basalt_manager.py" run "Gemma-4-26B-A4B"
 pause

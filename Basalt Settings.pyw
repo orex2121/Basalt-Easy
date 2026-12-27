@@ -20,7 +20,7 @@ DESCRIPTIONS={
  'top-p':'Ограничивает набор возможных продолжений ответа: чем меньше число, тем выбор уже. Значение 1 не ограничивает выбор; клиент может передать своё значение.',
  'fit-max-tokens':'Если запрошенный ответ не помещается в оставшийся контекст, Basalt сократит его допустимую длину вместо ошибки. При этом ответ может получиться короче.',
  'kv':'Формат памяти, в которой хранится контекст переписки. Компактные форматы экономят видеопамять, но могут влиять на точность; доступные варианты зависят от модели.',
- 'vision':'Позволяет модели принимать изображения: dynamic использует доступный GPU, off отключает изображения. Для работы с видео также нужен FFmpeg.',
+ 'vision':'Позволяет модели принимать изображения: dynamic использует GPU, off отключает изображения. Включайте только для модели с поддержкой изображений; при ошибке запуска или обработки снимите флажок. Для видео также нужен FFmpeg.',
  'ple-io':'Способ чтения дополнительной таблицы модели: direct читает с диска, ram загружает таблицу в оперативную память и может ускорить работу, если памяти достаточно.',
  'drafter':'Способ ускорения генерации Qwen4. DFlash 2 и MTP дают разную скорость; результат зависит от компьютера и задачи.',
  'max-running':'Сколько запросов сервер обрабатывает одновременно. Остальные ждут очереди; каждый дополнительный запрос требует больше памяти.',
@@ -40,6 +40,10 @@ def recommendation(key, name, metadata):
       'drafter':'dflash2 для одной видеокарты', 'max-running':'1 для одного пользователя',
       'video-max-tokens':'по умолчанию модели',
     }
+    if key=='vision' and name not in manager.MODELS:
+        if name.lower().startswith(('custom--muse-glimmer-1.5','muse-glimmer-1.5')):
+            return 'dynamic для совместимого пакета Muse Glimmer с модулем изображений'
+        return 'оставить выключенным, если поддержка изображений неизвестна'
     if key=='kv':
         value=manager.MODELS[name][2] if name in manager.MODELS else None
         return f'{value} — стартовый формат сборки' if value else 'по умолчанию модели'
@@ -84,6 +88,7 @@ def available_models():
         if not isinstance(item,dict) or not manager.safe_model_id(item.get('id')): continue
         name=manager.MODEL_ALIASES.get(item['id'],item['id'])
         result[name]=item
+    for name in manager.custom_models(): result[name]={}
     return result
 
 def main():
@@ -100,7 +105,7 @@ def main():
         config=load_config()
         all_profiles=profiles.read_profiles(ROOT)
         models=available_models()
-        if not models: raise ValueError('Нет доступных моделей. Сначала запустите Install.bat.')
+        if not models: raise ValueError('Нет доступных моделей. Сначала запустите _Install.bat.')
     except (OSError,ValueError,TypeError) as error:
         messagebox.showerror('Ошибка конфигурации',str(error),parent=root); root.destroy(); return
 

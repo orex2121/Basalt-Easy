@@ -12,7 +12,7 @@ $url='https://github.com/astral-sh/python-build-standalone/releases/download/202
 try {
     if (-not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { throw 'Поддерживается Windows x64.' }
     if (-not (Test-Path -LiteralPath $python)) {
-        if ($Mode -eq 'update') { throw 'Портабельный Python не установлен. Сначала запустите Install.bat.' }
+        if ($Mode -eq 'update') { throw 'Портабельный Python не установлен. Сначала запустите _Install.bat.' }
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $archive) | Out-Null
         if ((-not (Test-Path -LiteralPath $archive)) -or (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
             Write-Host 'Загрузка переносимого Python 3.13 (около 49 МБ) в папку сборки...'

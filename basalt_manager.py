@@ -1,4 +1,4 @@
-import hashlib, json, os, re, shutil, socket, subprocess, sys, threading, time, tomllib, urllib.parse, urllib.request, uuid, zipfile
+import hashlib, json, os, re, shutil, socket, ssl, subprocess, sys, threading, time, tomllib, urllib.parse, urllib.request, uuid, zipfile
 from pathlib import Path
 import basalt_profiles
 
@@ -38,6 +38,48 @@ def safe_model_id(value):
     if value.endswith('.') or value.split('.')[0].upper() in {'CON','PRN','AUX','NUL',*(f'COM{i}' for i in range(1,10)),*(f'LPT{i}' for i in range(1,10))}: return False
     return True
 
+def custom_models():
+    folder=ROOT/'models'
+    if not folder.exists(): return {}
+    known=[name.replace('-NVFP4','').lower() for name in MODELS]
+    result={}
+    for path in folder.glob('*.basalt'):
+        stem=path.stem
+        if not path.is_file() or not safe_model_id(stem) or any(stem.lower().startswith(x) for x in known): continue
+        result['Custom--'+stem]=path
+    return result
+
+def add_custom_models():
+    folder=ROOT/'models'
+    if folder.is_dir():
+        unsupported=sorted((p for p in folder.iterdir() if p.is_file() and p.suffix.lower() != '.basalt'),key=lambda p:p.name.casefold())
+        if unsupported:
+            color=False
+            if sys.platform=='win32' and sys.stdout.isatty():
+                import ctypes
+                handle=ctypes.windll.kernel32.GetStdHandle(-11)
+                mode=ctypes.c_ulong()
+                color=bool(ctypes.windll.kernel32.GetConsoleMode(handle,ctypes.byref(mode)) and ctypes.windll.kernel32.SetConsoleMode(handle,mode.value | 4))
+            prefix='\033[93m' if color else ''
+            suffix='\033[39m' if color else ''
+            print(prefix+'Файлы пропущены: для запуска модели через Basalt нужен совместимый файл .basalt. Переименование файла не конвертирует модель:')
+            for path in unsupported: print('  ',path.name)
+            if suffix: print(suffix,end='',flush=True)
+    models=custom_models()
+    for name in models:
+        target=ROOT/('__ModelsFolder--'+name[len('Custom--'):]+'.bat')
+        if target.exists():
+            print('Уже существует:',target.name); continue
+        contents=('@echo off\r\nchcp 65001 >nul\r\ncd /d "%~dp0"\r\n'
+          'set "PYTHONUTF8=1"\r\nset "PYTHONNOUSERSITE=1"\r\nset "PYTHONHOME="\r\nset "PYTHONPATH="\r\n'
+          'set "BASALT_PY=%~dp0.runtime\\python\\python.exe"\r\n'
+          'if not exist "%BASALT_PY%" set "BASALT_PY=%~dp0.venv\\Scripts\\python.exe"\r\n'
+          'if not exist "%BASALT_PY%" (echo Run _Install.bat first. & pause & exit /b 1)\r\n'
+          f'"%BASALT_PY%" "%~dp0basalt_manager.py" run "{name}"\r\npause\r\n')
+        with target.open('x',encoding='ascii',newline='') as f: f.write(contents)
+        print('Создан:',target.name)
+    if not models: print('Кастомные модели в папке models не найдены.')
+
 def sync_model_launchers():
     entries=model_catalog()
     if not entries: return
@@ -55,7 +97,7 @@ def sync_model_launchers():
             'set "PYTHONUTF8=1"\r\nset "PYTHONNOUSERSITE=1"\r\nset "PYTHONHOME="\r\nset "PYTHONPATH="\r\n'
             'set "BASALT_PY=%~dp0.runtime\\python\\python.exe"\r\n'
             'if not exist "%BASALT_PY%" set "BASALT_PY=%~dp0.venv\\Scripts\\python.exe"\r\n'
-            'if not exist "%BASALT_PY%" (echo Run Install.bat first. & pause & exit /b 1)\r\n'
+            'if not exist "%BASALT_PY%" (echo Run _Install.bat first. & pause & exit /b 1)\r\n'
             f'"%BASALT_PY%" "%~dp0basalt_manager.py" run "{launch_id}"\r\npause\r\n')
         try:
             with (ROOT/filename).open('x',encoding='ascii',newline='') as f: f.write(contents)
@@ -84,9 +126,18 @@ def command(args, **kw):
     print('>', ' '.join(map(str,args)), flush=True)
     subprocess.run([str(x) for x in args], check=True, **kw)
 
+def https_context():
+    if sys.platform != 'win32': return ssl.create_default_context()
+    ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    roots=[ssl.DER_cert_to_PEM_cert(cert) for cert,encoding,trust in ssl.enum_certificates('ROOT')
+           if encoding=='x509_asn' and (trust is True or '1.3.6.1.5.5.7.3.1' in trust)]
+    if not roots: raise RuntimeError('В Windows нет доверенных корневых сертификатов для проверки HTTPS.')
+    ctx.load_verify_locations(cadata=''.join(roots))
+    return ctx
+
 def get_json(url):
     req = urllib.request.Request(url, headers={'User-Agent':'Basalt-Windows-Setup','Accept':'application/vnd.github+json'})
-    with urllib.request.urlopen(req, timeout=60) as response:
+    with urllib.request.urlopen(req, timeout=60, context=https_context()) as response:
         return json.load(response)
 
 def installed_version():
@@ -96,7 +147,7 @@ def installed_version():
     return (p.stdout or p.stderr).strip() if p.returncode == 0 else 'не определена'
 
 def version_key(value):
-    match=re.fullmatch(r'v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?', value.strip())
+    match=re.fullmatch(r'v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?(?:\s+\([0-9a-fA-F]{7,64}\))?', value.strip())
     if not match:
         raise ValueError(f'Не удалось определить версию «{value}». Обновление остановлено.')
     major,minor,patch,prerelease=match.groups()
@@ -109,7 +160,7 @@ def version_key(value):
     return (int(major),int(minor),int(patch),0 if prerelease else 1,tuple(parts))
 
 def prepare_env(package):
-    if not PORTABLE_PY.exists() or PY != PORTABLE_PY: raise RuntimeError('Отсутствует переносимый Python. Запустите Install.bat.')
+    if not PORTABLE_PY.exists() or PY != PORTABLE_PY: raise RuntimeError('Отсутствует переносимый Python. Запустите _Install.bat.')
     env=runtime_env()
     cache=ROOT/'.setup-cache'; cache.mkdir(exist_ok=True)
     temp=cache/'tmp'; temp.mkdir(exist_ok=True)
@@ -128,7 +179,7 @@ def prepare_env(package):
 
 def get_file(url, destination, asset=None):
     req=urllib.request.Request(url,headers={'User-Agent':'Basalt-Windows-Setup'})
-    with urllib.request.urlopen(req,timeout=120) as source, destination.open('wb') as out:
+    with urllib.request.urlopen(req,timeout=120,context=https_context()) as source, destination.open('wb') as out:
         shutil.copyfileobj(source,out,1024*1024)
     if asset and destination.stat().st_size != asset['size']:
         raise RuntimeError('Размер файла не совпадает с данными сервера.')
@@ -368,10 +419,14 @@ def metadata_for(name):
 
 def run_model(name):
     info=None
-    if name not in MODELS:
+    custom=custom_models().get(name)
+    if name.startswith('Custom--'):
+        if custom is None: raise ValueError('Кастомный файл модели не найден в папке models: '+name)
+        info={}
+    elif name not in MODELS:
         info=catalog_model(name)
         if info is None: raise ValueError('Модель отсутствует в каталоге установленной версии Basalt: '+name)
-    if not PY.exists() or not (ROOT/'bin'/'basalt.exe').exists(): raise RuntimeError('Сначала запустите Install.bat.')
+    if not PY.exists() or not (ROOT/'bin'/'basalt.exe').exists(): raise RuntimeError('Сначала запустите _Install.bat.')
     if Path(sys.executable).resolve()!=PY.resolve():
         command([PY,__file__,'run',name],env=runtime_env()); return
     if info is None:
@@ -382,7 +437,9 @@ def run_model(name):
             print('Адрес пакета не поддерживается автоматической загрузкой:',info['pack'],flush=True)
         print('Новая модель: используются настройки движка по умолчанию. Проверьте её руководство:',info.get('guide','docs/models/index.md'),flush=True)
     model_dir=ROOT/'models'; model_dir.mkdir(exist_ok=True)
-    if repo is None:
+    if custom is not None:
+        choices=[(custom.name,custom.stat().st_size,True,None)]
+    elif repo is None:
         local=sorted(model_dir.glob(prefix+'*.basalt'))
         if info is not None: local=sorted(model_dir.glob(name+'*.basalt'))
         if not local:
@@ -456,6 +513,7 @@ if __name__=='__main__':
         if len(sys.argv)<2: raise ValueError('Использование: install, update или run <модель>.')
         if sys.argv[1] in ('install','update'): install(sys.argv[1]=='update')
         elif sys.argv[1]=='run': run_model(sys.argv[2])
+        elif sys.argv[1]=='add-custom': add_custom_models()
         else: raise ValueError('Неизвестная команда.')
     except (Exception, KeyboardInterrupt) as e:
         print('\nОшибка:',e,flush=True)

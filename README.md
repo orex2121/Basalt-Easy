@@ -17,8 +17,8 @@ A portable Windows setup for [Basalt](https://github.com/jesdga95/basalt): run s
 - **Local model server:** OpenAI-compatible and Anthropic-compatible APIs, plus a browser dashboard and chat.
 - **Portable setup:** Python, CUDA libraries, FFmpeg and other required components are installed inside the chosen folder. The NVIDIA driver is installed separately.
 - **Model launchers:** Start a model with its named BAT file. If multiple downloads are available, choose a variant; missing weights can be downloaded after confirmation.
-- **Model settings:** Select a model in `Настройки Basalt.bat` to adjust its context, memory reservations and other supported options. Settings are saved separately for each model family.
-- **Updates:** `Update.bat` compares the installed and available Basalt versions and asks before updating. Missing launchers from the updated model catalog are created without replacing existing launchers.
+- **Model settings:** Select a model in `_Settings-Basalt.bat` to adjust its context, memory reservations and other supported options. Settings are saved separately for each model family.
+- **Updates:** `_Update.bat` compares the installed and available Basalt versions and asks before updating. Missing launchers from the updated model catalog are created without replacing existing launchers.
 - **Client configuration:** After the model is loaded, the console shows the address, model ID and suggested settings for ZCode and similar clients.
 
 ### 💻 Requirements
@@ -29,10 +29,20 @@ A portable Windows setup for [Basalt](https://github.com/jesdga95/basalt): run s
 
 ### 📦 Getting Started
 
-1. Download or clone all repository files into a writable folder and run `Install.bat`. The installer downloads Basalt and its dependencies; it does not download model weights.
+1. Download or clone all repository files into a writable folder and run `_Install.bat`. The installer downloads Basalt and its dependencies; it does not download model weights.
 2. Run the BAT file named after your model. Select the desired variant and confirm the download if prompted.
 3. Keep the server console open. Once the model is loaded, open `http://127.0.0.1:8080/` for the dashboard and chat, or `http://127.0.0.1:8080/api-monitor` for the API monitor. These addresses assume the default port.
-4. To change model settings, run `Настройки Basalt.bat`, choose a model, select options and click **Добавить**. Restart the model for changes to take effect.
+4. To change model settings, run `_Settings-Basalt.bat`, choose a model, select options and click **Добавить**. Restart the model for changes to take effect.
+
+### 📂 Models already in the models folder
+
+1. Place a compatible `.basalt` model file directly in the `models` folder, then run `_Add-Custom-Models.bat`.
+2. The tool discovers eligible local files and creates a launcher named `__ModelsFolder--<filename>.bat`. Existing launchers are kept unchanged. Files that match built-in model families are handled by their existing launchers.
+3. Run the new launcher to start the model. In `_Settings-Basalt.bat`, it appears with a `Custom--` prefix; common settings are available for it. Click **Добавить** and restart the model to apply changes.
+
+Files directly in `models` without the `.basalt` extension are listed as skipped; a console warning is highlighted in yellow when supported. Renaming a file does not convert it to Basalt. The extension alone does not guarantee that the model architecture or its weights are supported. Subfolders are not scanned. See [Basalt conversion documentation](https://github.com/jesdga95/basalt/blob/main/docs/model-file.md) for supported conversion options.
+
+For local and newly discovered models, **vision** is optional and disabled by default. Enable `dynamic` only when the model and its `.basalt` pack support images; if loading or image processing fails, clear the checkbox and restart. For compatible Muse Glimmer 1.5 packs with a vision module, `dynamic` is recommended. Enable **Image** in ZCode as well.
 
 ### 🔌 Connecting ZCode
 
@@ -63,8 +73,8 @@ This is a portable setup for [Basalt](https://github.com/jesdga95/basalt), creat
 - **Локальный сервер моделей:** API, совместимый с OpenAI и Anthropic, веб-панель мониторинга и чат.
 - **Портативная установка:** Python, библиотеки CUDA, FFmpeg и другие компоненты устанавливаются внутрь выбранной папки. Драйвер NVIDIA устанавливается отдельно.
 - **Запуск моделей:** у каждого семейства есть свой BAT-файл. Если доступны несколько вариантов модели, можно выбрать подходящий; при отсутствии файла программа предложит его скачать.
-- **Настройки моделей:** в `Настройки Basalt.bat` можно выбрать модель и изменить контекст, резерв памяти и другие поддерживаемые параметры. Настройки сохраняются отдельно для каждого семейства.
-- **Обновление:** `Update.bat` сравнивает установленную и доступную версии Basalt и запрашивает подтверждение. После обновления недостающие файлы запуска из каталога моделей создаются без замены существующих.
+- **Настройки моделей:** в `_Settings-Basalt.bat` можно выбрать модель и изменить контекст, резерв памяти и другие поддерживаемые параметры. Настройки сохраняются отдельно для каждого семейства.
+- **Обновление:** `_Update.bat` сравнивает установленную и доступную версии Basalt и запрашивает подтверждение. После обновления недостающие файлы запуска из каталога моделей создаются без замены существующих.
 - **Подключение клиентов:** после загрузки модели консоль показывает адрес, Model ID и рекомендуемые параметры для ZCode и других приложений.
 
 ### 💻 Системные требования
@@ -75,10 +85,20 @@ This is a portable setup for [Basalt](https://github.com/jesdga95/basalt), creat
 
 ### 📦 Установка и запуск
 
-1. Скачайте или клонируйте все файлы репозитория в папку, доступную для записи, и запустите `Install.bat`. Установщик скачает Basalt и необходимые компоненты, но не будет скачивать модель.
+1. Скачайте или клонируйте все файлы репозитория в папку, доступную для записи, и запустите `_Install.bat`. Установщик скачает Basalt и необходимые компоненты, но не будет скачивать модель.
 2. Запустите BAT-файл с названием нужной модели. Выберите вариант и подтвердите скачивание, если программа предложит его загрузить.
 3. Не закрывайте консоль сервера. После загрузки модели откройте `http://127.0.0.1:8080/` для панели и чата или `http://127.0.0.1:8080/api-monitor` для мониторинга API. Адреса приведены для порта по умолчанию.
-4. Для изменения параметров откройте `Настройки Basalt.bat`, выберите модель, отметьте настройки и нажмите **«Добавить»**. Перезапустите модель, чтобы применить изменения.
+4. Для изменения параметров откройте `_Settings-Basalt.bat`, выберите модель, отметьте настройки и нажмите **«Добавить»**. Перезапустите модель, чтобы применить изменения.
+
+### 📂 Модели в папке models
+
+1. Поместите совместимый файл модели `.basalt` непосредственно в папку `models` и запустите `_Add-Custom-Models.bat`.
+2. Программа найдёт подходящие локальные файлы и создаст для каждого файл запуска с именем `__ModelsFolder--<имя файла>.bat`. Существующие BAT-файлы не перезаписываются. Для моделей известных встроенных семейств используются их обычные файлы запуска.
+3. Запустите созданный BAT-файл. В `_Settings-Basalt.bat` модель отображается с префиксом `Custom--`: для неё доступны общие настройки. Нажмите **«Добавить»** и перезапустите модель, чтобы применить изменения.
+
+Файлы непосредственно в `models` без расширения `.basalt` перечисляются как пропущенные; при поддержке терминалом предупреждение выделяется жёлтым цветом. Переименование файла не конвертирует модель в Basalt. Само расширение не гарантирует, что архитектура и веса модели поддерживаются. Вложенные папки не проверяются. Поддерживаемые варианты конвертации описаны в [документации Basalt](https://github.com/jesdga95/basalt/blob/main/docs/model-file.md).
+
+Для локальных и новых моделей настройка **vision** необязательна и по умолчанию выключена. Выбирайте `dynamic`, только если модель и её файл `.basalt` поддерживают изображения; при ошибке запуска или обработки снимите флажок и перезапустите модель. Для совместимого пакета Muse Glimmer 1.5 с модулем изображений рекомендуется `dynamic`. В ZCode также включите тип входа **Image**.
 
 ### 🔌 Подключение ZCode
 

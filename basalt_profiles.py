@@ -34,7 +34,9 @@ def options_for(name, metadata=None, known=True):
       'top-p':('Top-p', 'Ограничивает выбор токенов по суммарной вероятности; значение 1 отключает ограничение.', 'float', '0.95', (0,1)),
       'fit-max-tokens':('Подгонять длину ответа', 'Уменьшает max_tokens до оставшегося контекста вместо ошибки; ответ может стать короче.', 'bool', 'true', None),
     }
-    if not known: return result
+    if not known:
+        result['vision']=('Обработка изображений', 'Включайте только для модели с поддержкой изображений.', 'choice', 'dynamic', ('off','dynamic'))
+        return result
     if name in KV: result['kv']=('Формат KV-кеша', 'int8 и другие форматы экономят память; поддержка и влияние на точность зависят от модели.', 'choice', KV[name][0], KV[name])
     if name in VISION: result['vision']=('Обработка изображений', 'dynamic включает обработку на GPU; off отключает. Для видео также требуется FFmpeg.', 'choice', 'dynamic', ('off','dynamic'))
     if name in PLE: result['ple-io']=('Таблица n-грамм', 'ram может ускорить чтение, но занимает оперативную память; direct читает с диска.', 'choice', 'ram', ('direct','ram'))
